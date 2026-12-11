@@ -378,7 +378,7 @@ quality = Σ(targets_at_hop_h × decay_factor_h) / targets_reached
 
                 <h3>Custom Target Sets</h3>
                 <p>Want to calculate trust scores against a different group? You can specify your own target set using the API directly:</p>
-                <p></p><a href="https://squid-app-3gxnl.ondigitalocean.app/aboutcircles-advanced-analytics2/docs#/Scoring/relative_trust_score_scoring_relative_trustscore_post" target="_blank">View API Documentation →</a></p>
+                <p>Endpoint: <code>POST https://rpc.aboutcircles.com/analytics/scoring/relative_trustscore/generic</code> with a JSON body <code>{"avatars": [...], "target_set": [...], "include_details": true}</code>.</p>
             </div>
         </div>
 
@@ -415,7 +415,7 @@ quality = Σ(targets_at_hop_h × decay_factor_h) / targets_reached
         <script>
             const BACKERS_GROUP = '0x1aca75e38263c79d9d4f10df0635cc6fcfe6f026';
             const RPC_URL = 'https://rpc.aboutcircles.com/';
-            const ANALYTICS_API = 'https://squid-app-3gxnl.ondigitalocean.app/aboutcircles-advanced-analytics2';
+            const ANALYTICS_API = 'https://rpc.aboutcircles.com/analytics';
             const PROFILES_API = 'https://rpc.aboutcircles.com/profiles';
 
             let backersMembers = null;
@@ -616,7 +616,7 @@ quality = Σ(targets_at_hop_h × decay_factor_h) / targets_reached
                         target_set_sample: requestBody.target_set.slice(0, 3)
                     });
 
-                    const response = await fetch(`${ANALYTICS_API}/scoring/relative_trustscore`, {
+                    const response = await fetch(`${ANALYTICS_API}/scoring/relative_trustscore/generic`, {
                         method: 'POST',
                         headers: {
                             'Accept': 'application/json',

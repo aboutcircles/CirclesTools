@@ -1270,7 +1270,7 @@
                 if (!eurValue.isConnected) return;
                 if (hasEur) {
                     eurValue.textContent = (hasXdaiFallback ? '~' : '') + '\u20AC' + totalEur.toFixed(2);
-                    eurSource.textContent = 'Balancer V3 + CoinGecko, daily rate' + (hasXdaiFallback ? ' (partial xDAI fallback)' : '');
+                    eurSource.textContent = 'Daily cached CRC rate + CoinGecko' + (hasXdaiFallback ? ' (partial xDAI fallback)' : '');
                 } else {
                     eurValue.textContent = '\u2014';
                     eurSource.textContent = 'Rate data unavailable';
@@ -1377,7 +1377,8 @@
             if (h === 'EUR Value') {
                 var infoIcon = el('span', {style: 'margin-left:4px;font-weight:400;opacity:0.6;'}, '\u24D8');
                 th.appendChild(tipWrap(infoIcon,
-                    'CRC/EUR rate: Balancer V3 pool price (live for today, historic for past dates) + CoinGecko DAI/EUR.\n'
+                    'CRC/EUR rate: daily cached pool price + CoinGecko DAI/EUR. Balancer V3 until 2026-08-25,\n'
+                    + 'Uniswap v3 s-gCRC/sDAI (Oku) from 2026-08-26 to 2026-11-12. No rate after 2026-11-12.\n'
                     + 'Granularity: one rate per calendar day (UTC).\n'
                     + 'Click each row\u2019s EUR value for exact rate, date, and source.\n'
                     + 'If EUR unavailable, xDAI equivalent shown instead.'));
@@ -1447,7 +1448,9 @@
                     var rateDate = (price && price.date) ? price.date : txDate;
                     var source = price ? (price.source || 'unknown') : '';
                     var sourceLabel = source === 'balancer_live' ? 'Balancer V3 live'
-                        : source === 'balancer_historic' ? 'Balancer V3 historic' : source;
+                        : source === 'balancer_historic' ? 'Balancer V3 historic'
+                        : source === 'uniswap_v3_oku_close' ? 'Uniswap v3 (Oku) daily close'
+                        : source === 'uniswap_v3_oku_last_close' ? 'Uniswap v3 (Oku) last close (no trade that day)' : source;
                     if (price && price.dcrc_eur > 0) {
                         var eur = (crc * price.dcrc_eur).toFixed(2);
                         label.textContent = '\u20AC' + eur;
