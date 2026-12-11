@@ -128,6 +128,14 @@
                 Not connected to MetaMask
             </div>
 
+            <!-- Balancer's LBP factory on Gnosis reports isDisabled() = true (checked 2026-12-11), so createGroupLBP reverts. -->
+            <div id="lbpDisabledNotice" style="background:#fff3cd; border:1px solid #e0b100; color:#5c4500; padding:14px 16px; border-radius:8px; margin-bottom:24px;">
+                <strong>New LBPs cannot be created.</strong> Balancer's LBP factory on Gnosis
+                (<a href="https://gnosisscan.io/address/0x85a80afee867aDf27B50BdB7b76DA70f1E853062#readContract" target="_blank" rel="noopener noreferrer">0x85a8...3062</a>)
+                is disabled on-chain, so <code>createGroupLBP</code> reverts. Creating and funding a starter is turned off here:
+                tokens sent to a starter cannot be used to open a pool. Checking an existing starter still works.
+            </div>
+
             <!-- Continue with existing LBP Starter -->
             <div style="margin-bottom: 30px; border: 1px solid #ddd; padding: 20px; border-radius: 8px;">
                 <h3>Continue with Existing LBP Starter</h3>
@@ -197,7 +205,7 @@
                     </div>
                 </div>
 
-                <button type="submit">Create LBP Starter</button>
+                <button type="submit" disabled title="Balancer LBP factory is disabled">Create LBP Starter</button>
             </form>
             <div id="status" class="status"></div>
             <div id="starterStatus"></div>
@@ -213,6 +221,9 @@
                 }
 
                 const LBP_STARTER_ADDRESS = '0x3b36d73506c3e75fcacb27340faa38ade1cbaf0a';
+                // Balancer's LBP factory (LBP_FACTORY() of the contract above) reports
+                // isDisabled() = true, so createGroupLBP reverts. Keep create and fund off.
+                const LBP_FACTORY_DISABLED = true;
                 const SDAI_ADDRESS = '0xaf204776c7245bf4147c2612bf6e5972ee483701';
                 
                 // Connection status handling
@@ -347,7 +358,9 @@
                         let missing = [];
                         if (balanceAsset.lt(assetAmount)) missing.push('asset');
                         if (balanceGroup.lt(groupAmount)) missing.push('group');
-                        if (missing.length === 0) {
+                        if (LBP_FACTORY_DISABLED) {
+                            html += `<div style='margin-top:10px; color:#5c4500;'><b>Missing: ${missing.length ? missing.join(', ') : 'nothing'}.</b> The Balancer LBP factory is disabled, so this starter cannot open a pool. Do not send it more tokens.</div>`;
+                        } else if (missing.length === 0) {
                             html += `<div style='margin-top:10px;'><button id='createLBPBtn'>Create LBP</button></div>`;
                         } else {
                             if (missing.includes('asset')) {
@@ -434,6 +447,10 @@
 
                 document.getElementById('lbpForm').addEventListener('submit', async (e) => {
                     e.preventDefault();
+                    if (LBP_FACTORY_DISABLED) {
+                        document.getElementById('status').textContent = 'New LBPs cannot be created: the Balancer LBP factory is disabled.';
+                        return;
+                    }
                     const status = document.getElementById('status');
                     document.getElementById('starterStatus').innerHTML = '';
                     try {
@@ -891,30 +908,10 @@
                         await recalcOnPriceUpdate();
                         return;
                     }
-                    try {
-                        const query = `{ sorGetSwapPaths( chain: GNOSIS, swapAmount: "0.1", swapType: EXACT_IN, tokenIn: "${assetAddress}", tokenOut: "${wxDAI}" ) { returnAmount } }`;
-                        const response = await fetch("https://api-v3.balancer.fi/graphql", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ query })
-                        });
-                        const data = await response.json();
-                        if (data.data?.sorGetSwapPaths?.returnAmount) {
-                            // The API returns the price for 0.1 asset, so multiply by 10 for 1 asset
-                            const price = Number(data.data.sorGetSwapPaths.returnAmount) * 10;
-                            assetPriceInWxDAI = price;
-                            document.getElementById('assetPrice').textContent = `1 asset ≈ ${price.toFixed(6)} wxDAI`;
-                            await recalcOnPriceUpdate();
-                            return;
-                        }
-                        document.getElementById('assetPrice').textContent = 'Price not available.';
-                        assetPriceInWxDAI = null;
-                        await recalcOnPriceUpdate();
-                    } catch (e) {
-                        document.getElementById('assetPrice').textContent = 'Price not available.';
-                        assetPriceInWxDAI = null;
-                        await recalcOnPriceUpdate();
-                    }
+                    // The Balancer API that quoted asset prices is shut down; no other quote source.
+                    document.getElementById('assetPrice').textContent = 'Price not available.';
+                    assetPriceInWxDAI = null;
+                    await recalcOnPriceUpdate();
                 };
 
                 // Asset dropdown logic

@@ -349,7 +349,7 @@
             const addressInput = document.getElementById("addressInput");
 
             /********************************************************
-             *  Async Data Fetching Functions (Profile Name, Price, Pools)
+             *  Async Data Fetching Functions (Profile Name, Bot Status)
              ********************************************************/
             // --- getProfileName (single) ---
              async function getProfileName(address) {
@@ -402,71 +402,11 @@
                 return nameMap;
             }
 
-            // --- getPrice (in xDAI per CRC) ---
-            // Balancer pools only have liquidity for sCRC (inflationary/static tokens),
-            // so we first get the sCRC/xDAI price from Balancer, then convert to CRC price
-            // by dividing by the sCRC→CRC conversion factor from the V2 Hub.
-            // This factor changes daily as demurrage accrues (currently ~0.676, i.e. 1 sCRC ≈ 0.676 CRC).
-            let _cachedConvFactor = null;
-            async function getConvFactor() {
-                if (_cachedConvFactor) return _cachedConvFactor;
-                try {
-                    const hubForConv = new ethers.Contract("0xc12C1E50ABB450d6205Ea2C3Fa861b3B834d13e8", [
-                        "function convertInflationaryToDemurrageValue(uint256, uint64) external view returns (uint256)",
-                        "function day(uint256) external view returns (uint64)"
-                    ], provider);
-                    const today = await hubForConv.day(Math.floor(Date.now() / 1000));
-                    const oneUnit = ethers.utils.parseUnits("1", 18);
-                    const crcAmount = await hubForConv.convertInflationaryToDemurrageValue(oneUnit, today);
-                    _cachedConvFactor = parseFloat(ethers.utils.formatUnits(crcAmount, 18));
-                } catch {
-                    _cachedConvFactor = 1;
-                }
-                return _cachedConvFactor;
-            }
-
-            async function getPrice(sCRCAddress) {
-                if (!sCRCAddress || sCRCAddress === ethers.constants.AddressZero) return "N/A";
-                try {
-                    const WXDAI = "0xe91D153E0b41518A2Ce8Dd3D7944Fa863463a97d";
-                    const query = `{ sorGetSwapPaths( chain: GNOSIS, swapAmount: "0.1", swapType: EXACT_IN, tokenIn: "${sCRCAddress}", tokenOut: "${WXDAI}" ) { returnAmount } }`;
-                    const response = await fetch("https://api-v3.balancer.fi/graphql", {
-                        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query })
-                    });
-                    const data = await response.json();
-                    if (data.data?.sorGetSwapPaths?.returnAmount) {
-                        const sCRCPrice = Number(data.data.sorGetSwapPaths.returnAmount) * 10;
-                        const convFactor = await getConvFactor();
-                        return (sCRCPrice / convFactor).toFixed(6); // Price for 1 CRC in xDAI
-                    }
-                    return "N/A";
-                } catch (err) {
-                    console.warn("Error fetching price for", sCRCAddress, err);
-                    return "Error";
-                }
-            }
-
-            // --- getPoolsForToken ---
-            async function getPoolsForToken(tokenAddress) {
-                if (!tokenAddress || tokenAddress === ethers.constants.AddressZero) return [];
-                try {
-                    const query = `{ poolGetPools(where: {tokensIn: ["${tokenAddress}"]}) { id address name } }`;
-                    const response = await fetch("https://api-v3.balancer.fi/graphql", {
-                        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query })
-                    });
-                    const data = await response.json();
-                    return data.data?.poolGetPools || [];
-                } catch (err) {
-                    console.warn("Error fetching pools for", tokenAddress, err);
-                    return []; // Return empty array on error
-                }
-            }
-
             // --- getBotClassification ---
             async function getBotClassification(address) {
                 if (!address || address === ethers.constants.AddressZero) return null;
                 try {
-                    const response = await fetch(`https://squid-app-3gxnl.ondigitalocean.app/aboutcircles-advanced-analytics2/bot-analytics/classify?address=${address}`, {
+                    const response = await fetch(`https://rpc.aboutcircles.com/analytics/bot-analytics/classify?address=${address}`, {
                         method: 'GET',
                         headers: { 'accept': 'application/json' },
                         mode: 'cors',
@@ -638,7 +578,6 @@
                     const mainSCRC = erc20Map[inputAddress.toLowerCase()]?.demurragedERC20; // sCRC (inflationary/static)
                     let summaryHtml = '';
                     summaryHtml += `<div id="topSection" class="info" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><strong>Address:</strong> <span id="main-user-name">Loading...</span><span style="margin-left:auto;display:flex;gap:8px;font-size:0.85rem;"><a href="profileHistory.html?address=${inputAddress}" style="color:#191568;">CID History &rarr;</a><a href="#trustSection" style="color:#191568;">Trust &darr;</a><a href="#tokenBalancesSection" style="color:#191568;">Balances &darr;</a></span></div>`;
-                    summaryHtml += `<div class="info"><strong>Price:</strong> $<span id="main-user-price">...</span> / CRC</div>`;
                     // V1 Info
                     summaryHtml += `<div class="info"><strong>[V1] Status:</strong> ${v1Data.isHuman ? 'human' : (v1Data.isOrg ? 'org' : 'none')}</div>`;
                     if (v1Data.isHuman) {
@@ -719,12 +658,8 @@
                     }
                     resultDiv.innerHTML = summaryHtml;
 
-                    // Async update main user name and price
+                    // Async update main user name
                     getProfileName(inputAddress).then(name => { document.getElementById('main-user-name').textContent = name; });
-                    getPrice(mainSCRC).then(price => {
-                        const el = document.getElementById('main-user-price');
-                        if (el) el.textContent = (price === 'N/A' || price === 'Error') ? price : Number(price).toFixed(4);
-                    });
 
                     // Async V1 migration check
                     if (v1Data.isHuman && !v1Data.totalSupply.eq(0)) {
@@ -752,7 +687,7 @@
                     }
 
                     // 8) Display trusted addresses table
-                    // For large lists (>100), skip per-row async calls (price, bot, balancer)
+                    // For large lists (>100), skip per-row async calls (bot status)
                     const isLargeList = trustedAddressesData.length > 100;
                     if (trustedAddressesData.length > 0) {
                         const trustAnchor = document.createElement("div");
@@ -779,7 +714,7 @@
                         const holdsHeader = isGroup ? 'Treasury Holds' : 'User Holds';
                         const headers = isLargeList
                             ? ['Trusted Address', 'Expiry', 'V1 State', 'V2 State', 'V2 Supply', holdsHeader, 'ERC20 (sCRC)']
-                            : ['Trusted Address', 'Price', 'Expiry', 'V1 State', 'V2 State', 'V2 Supply', holdsHeader, 'Bot Status', 'ERC20 (sCRC)'];
+                            : ['Trusted Address', 'Expiry', 'V1 State', 'V2 State', 'V2 Supply', holdsHeader, 'Bot Status', 'ERC20 (sCRC)'];
                         const sortableColumns = ['V2 Supply', holdsHeader];
                         const sortableThs = {};
                         headers.forEach((headerText, colIdx) => {
@@ -933,14 +868,6 @@
                             const v2State = addrData.v2Human ? 'human' : (addrData.v2Org ? 'org' : (addrData.v2Group ? 'group' : 'none'));
                             row.dataset.v1state = v1State;
                             row.dataset.v2state = v2State;
-
-                            // Price Cell (only for small lists - Balancer API rate limits)
-                            if (!isLargeList) {
-                                const priceCell = document.createElement("td");
-                                priceCell.textContent = 'Loading...';
-                                row.appendChild(priceCell);
-                                getPrice(trustedErc20).then(price => { priceCell.textContent = price; });
-                            }
 
                             // Expiry
                             row.appendChild(document.createElement("td")).textContent = formatExpiry(addrData.expiry);

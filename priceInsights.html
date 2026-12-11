@@ -1596,10 +1596,10 @@
             document.getElementById('error-container').innerHTML = '';
         }
 
-        // Load snapshots on page load
+        // The arbitrage bot analytics API (API_BASE) was shut down in October 2026 and its
+        // hostname no longer resolves, so the page has no data source left.
         window.onload = function() {
-            loadSnapshots();
-            loadLiquidityData();
+            showError('No data: the arbitrage bot analytics API this dashboard read from was shut down in October 2026.');
         };
     </script>
 </body>
